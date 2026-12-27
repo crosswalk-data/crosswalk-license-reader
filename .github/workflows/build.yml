@@ -1,0 +1,88 @@
+# Copyright (c) 2026 CrossWalk Data. All rights reserved.
+
+name: build
+
+# Builds the license reader and runs all its tests (CWDI-351) at the Java release the poms set (maven.compiler.release
+# 17), on Java 17, and once more on Java 21, where the library also runs. It checks first that every pom carries the
+# version in VERSION (scripts/version.sh check: semantic versions only). Each push to main then publishes the SNAPSHOT
+# to GitHub Packages (the `packages` job); a release version is never published from here.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [ '17', '21' ]
+    name: build (Java ${{ matrix.java }})
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+
+      - name: Version
+        run: scripts/version.sh check
+
+      - name: Build and test
+        run: mvn -B -ntp verify
+
+      - name: Test results
+        if: ${{ !cancelled() }}
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t = f = e = s = 0
+          for p in glob.glob('**/target/surefire-reports/TEST-*.xml', recursive=True):
+              r = ET.parse(p).getroot()
+              t += int(r.get('tests', 0)); f += int(r.get('failures', 0))
+              e += int(r.get('errors', 0)); s += int(r.get('skipped', 0))
+          line = f"{t} tests, {f} failures, {e} errors, {s} skipped"
+          print(line)
+          with open(__import__('os').environ['GITHUB_STEP_SUMMARY'], 'a') as out:
+              out.write(f"### Tests (Java ${{ matrix.java }})\n\n{line}\n")
+          PY
+
+  # Each push to main publishes the SNAPSHOT jar to GitHub Packages, where the Helix server and the command lines take
+  # it from. Only -SNAPSHOT versions: a release version is refused here (releases are cut by hand, after review).
+  packages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: license-reader-packages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          server-id: github
+      - name: Deploy the SNAPSHOT
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          version=$(scripts/version.sh check)
+          case "$version" in *-SNAPSHOT) ;; *) echo "::error::$version is not a SNAPSHOT; not published"; exit 1 ;; esac
+          mvn -B -ntp -DskipTests deploy

@@ -1,0 +1,102 @@
+crosswalk-license (the reader)
+Copyright (c) 2026 CrossWalk Data. All rights reserved.
+
+The files listed below were carried over from crosswalk-data/pentaho-kettle (branch feat/plugin-entitlements,
+commit 54f5341de0), which is licensed under the Apache License, Version 2.0
+(http://www.apache.org/licenses/LICENSE-2.0). They keep their Apache License notices. Their package and resource
+paths were moved from org/pentaho/di/license to com/crosswalkdata/license, and some were changed afterwards; the
+history of this repository shows each change.
+
+Files carried over under the Apache License, Version 2.0:
+
+  docs/licensing/license-format-v4.md
+  license/pom.xml
+  license/src/main/java/com/crosswalkdata/license/Activation.java
+  license/src/main/java/com/crosswalkdata/license/ActivationRequest.java
+  license/src/main/java/com/crosswalkdata/license/Activator.java
+  license/src/main/java/com/crosswalkdata/license/Codec.java
+  license/src/main/java/com/crosswalkdata/license/EntitlementDecision.java
+  license/src/main/java/com/crosswalkdata/license/EntitlementGrant.java
+  license/src/main/java/com/crosswalkdata/license/EntitlementId.java
+  license/src/main/java/com/crosswalkdata/license/EntitlementRevisions.java
+  license/src/main/java/com/crosswalkdata/license/InstanceLimit.java
+  license/src/main/java/com/crosswalkdata/license/InstanceSlots.java
+  license/src/main/java/com/crosswalkdata/license/LicenseEnforcement.java
+  license/src/main/java/com/crosswalkdata/license/LicenseException.java
+  license/src/main/java/com/crosswalkdata/license/LicenseKey.java
+  license/src/main/java/com/crosswalkdata/license/LicensePayload.java
+  license/src/main/java/com/crosswalkdata/license/LicenseStore.java
+  license/src/main/java/com/crosswalkdata/license/LicenseTerm.java
+  license/src/main/java/com/crosswalkdata/license/LicenseValidationResult.java
+  license/src/main/java/com/crosswalkdata/license/LicenseVerifier.java
+  license/src/main/java/com/crosswalkdata/license/MachineFingerprint.java
+  license/src/main/java/com/crosswalkdata/license/MachineInfo.java
+  license/src/main/java/com/crosswalkdata/license/ReleaseCode.java
+  license/src/main/java/com/crosswalkdata/license/Texts.java
+  license/src/main/java/com/crosswalkdata/license/TrialDeadline.java
+  license/src/main/java/com/crosswalkdata/license/TrustedKeys.java
+  license/src/main/java/com/crosswalkdata/license/cli/LicenseCli.java
+  license/src/test/compat/README.md
+  license/src/test/compat/expected-matrix.md
+  license/src/test/compat/extract-jar.py
+  license/src/test/compat/run-matrix.sh
+  license/src/test/java/com/crosswalkdata/license/ActivationTest.java
+  license/src/test/java/com/crosswalkdata/license/ActivatorTest.java
+  license/src/test/java/com/crosswalkdata/license/CompatMatrixColumn.java
+  license/src/test/java/com/crosswalkdata/license/EntitlementRevisionTest.java
+  license/src/test/java/com/crosswalkdata/license/EntitlementRuntimeTest.java
+  license/src/test/java/com/crosswalkdata/license/GoldenLicenseCompatibilityTest.java
+  license/src/test/java/com/crosswalkdata/license/GoldenLicenseGenerator.java
+  license/src/test/java/com/crosswalkdata/license/GoldenLicenses.java
+  license/src/test/java/com/crosswalkdata/license/GoldenObservation.java
+  license/src/test/java/com/crosswalkdata/license/InstanceLimitTest.java
+  license/src/test/java/com/crosswalkdata/license/InstanceSlotsProcessTest.java
+  license/src/test/java/com/crosswalkdata/license/InstanceSlotsTest.java
+  license/src/test/java/com/crosswalkdata/license/LicenseEnforcementTest.java
+  license/src/test/java/com/crosswalkdata/license/LicenseFormatV4Test.java
+  license/src/test/java/com/crosswalkdata/license/LicenseKeyTest.java
+  license/src/test/java/com/crosswalkdata/license/LicensePayloadTest.java
+  license/src/test/java/com/crosswalkdata/license/LicenseScriptTest.java
+  license/src/test/java/com/crosswalkdata/license/LicenseStoreTest.java
+  license/src/test/java/com/crosswalkdata/license/LicenseTermTest.java
+  license/src/test/java/com/crosswalkdata/license/LicenseVerifierTest.java
+  license/src/test/java/com/crosswalkdata/license/MachineFingerprintTest.java
+  license/src/test/java/com/crosswalkdata/license/TestKeys.java
+  license/src/test/java/com/crosswalkdata/license/TrialLicenseTest.java
+  license/src/test/resources/com/crosswalkdata/license/dev-entitlement.key
+  license/src/test/resources/com/crosswalkdata/license/dev-unbound.helixact
+  license/src/test/resources/com/crosswalkdata/license/golden/.gitattributes
+  license/src/test/resources/com/crosswalkdata/license/golden/README.md
+  license/src/test/resources/com/crosswalkdata/license/golden/SHA256SUMS
+  license/src/test/resources/com/crosswalkdata/license/golden/TEST-ONLY-public-key.der
+  license/src/test/resources/com/crosswalkdata/license/golden/expected.tsv
+  license/src/test/resources/com/crosswalkdata/license/golden/golden-machine.fingerprint
+  license/src/test/resources/com/crosswalkdata/license/golden/v1-bad-signature-bound.helixact
+  license/src/test/resources/com/crosswalkdata/license/golden/v1-bound.helixact
+  license/src/test/resources/com/crosswalkdata/license/golden/v1-bound.release
+  license/src/test/resources/com/crosswalkdata/license/golden/v1-expired-unbound.helixact
+  license/src/test/resources/com/crosswalkdata/license/golden/v1-grace-unbound.helixact
+  license/src/test/resources/com/crosswalkdata/license/golden/v1-key.request
+  license/src/test/resources/com/crosswalkdata/license/golden/v1-key.txt
+  license/src/test/resources/com/crosswalkdata/license/golden/v1-perpetual-bound.helixact
+  license/src/test/resources/com/crosswalkdata/license/golden/v1-perpetual-key.txt
+  license/src/test/resources/com/crosswalkdata/license/golden/v1-unbound.helixact
+  license/src/test/resources/com/crosswalkdata/license/golden/v2-bad-signature-key.txt
+  license/src/test/resources/com/crosswalkdata/license/golden/v2-bound.helixact
+  license/src/test/resources/com/crosswalkdata/license/golden/v2-grace-bound.helixact
+  license/src/test/resources/com/crosswalkdata/license/golden/v2-key.txt
+  license/src/test/resources/com/crosswalkdata/license/golden/v2-unbound.helixact
+  license/src/test/resources/com/crosswalkdata/license/golden/v3-trial-bound.helixact
+  license/src/test/resources/com/crosswalkdata/license/golden/v3-trial-ended-bound.helixact
+  license/src/test/resources/com/crosswalkdata/license/golden/v3-trial-key.txt
+  license/src/test/resources/com/crosswalkdata/license/golden/v3-trial-unbound.helixact
+  license/src/test/resources/com/crosswalkdata/license/golden/v4-bad-signature-key.txt
+  license/src/test/resources/com/crosswalkdata/license/golden/v4-grace-unbound.helixact
+  license/src/test/resources/com/crosswalkdata/license/golden/v4-helix-key.txt
+  license/src/test/resources/com/crosswalkdata/license/golden/v4-helix-unbound.helixact
+  license/src/test/resources/com/crosswalkdata/license/golden/v4-pdi-bound.helixact
+  license/src/test/resources/com/crosswalkdata/license/golden/v4-pdi-key.txt
+  license/src/test/resources/com/crosswalkdata/license/golden/v4-trial-key.txt
+  license/src/test/resources/com/crosswalkdata/license/golden/v4-trial-unbound.helixact
+  license/src/test/resources/com/crosswalkdata/license/golden/v4-unknown-key-key.txt
+  license/src/test/resources/com/crosswalkdata/license/golden/v9-unknown-version-key.txt

@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright (c) 2026 CrossWalk Data. All rights reserved.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.crosswalkdata</groupId>
+  <artifactId>crosswalk-license-reader-parent</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+
+  <name>CrossWalk license reader</name>
+  <description>
+    The offline license reader shared by PDI 9.4, 10.1 and 11.1, the license portal and Helix (package
+    com.crosswalkdata.license): it verifies and installs licenses and answers their state. It holds no key and
+    nothing that issues a license; the issuing tool is in the private crosswalk-license repository. Released on its own;
+    plugins declare it with scope "provided", because the host that runs them already has it on its class path.
+    See docs/licensing/library.md.
+  </description>
+
+  <url>https://github.com/crosswalk-data/crosswalk-license-reader</url>
+  <licenses>
+    <license>
+      <name>CrossWalk Data proprietary licence (source visible; see LICENSE.txt)</name>
+      <url>https://github.com/crosswalk-data/crosswalk-license-reader/blob/main/LICENSE.txt</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+  <scm>
+    <url>https://github.com/crosswalk-data/crosswalk-license-reader</url>
+  </scm>
+  <distributionManagement>
+    <repository>
+      <id>github</id>
+      <name>GitHub Packages</name>
+      <url>https://maven.pkg.github.com/crosswalk-data/crosswalk-license-reader</url>
+    </repository>
+    <snapshotRepository>
+      <id>github</id>
+      <name>GitHub Packages</name>
+      <url>https://maven.pkg.github.com/crosswalk-data/crosswalk-license-reader</url>
+    </snapshotRepository>
+  </distributionManagement>
+
+  <modules>
+    <module>license</module>
+  </modules>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <!-- built for Java 17 (PDI 9.4 and 10.1); runs under Java 21 (Helix 11.1) -->
+    <maven.compiler.release>17</maven.compiler.release>
+    <junit.version>4.13.2</junit.version>
+    <maven-compiler-plugin.version>3.14.0</maven-compiler-plugin.version>
+    <maven-surefire-plugin.version>3.5.2</maven-surefire-plugin.version>
+    <maven-jar-plugin.version>3.4.2</maven-jar-plugin.version>
+    <!-- the JVM settings these tests had in the PDI build -->
+    <license.test.argLine>-Duser.timezone=UTC -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US</license.test.argLine>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>junit</groupId>
+      <artifactId>junit</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <version>${maven-compiler-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-jar-plugin</artifactId>
+          <version>${maven-jar-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <version>${maven-surefire-plugin.version}</version>
+          <configuration>
+            <argLine>${license.test.argLine}</argLine>
+            <systemPropertyVariables>
+              <!-- the library ships no key; the tests trust their own test-only key (license/src/test/resources) -->
+              <crosswalk.license.publicKeyFile>${maven.multiModuleProjectDirectory}/license/src/test/resources/com/crosswalkdata/license/test-license-public-key.der</crosswalk.license.publicKeyFile>
+            </systemPropertyVariables>
+          </configuration>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+    <plugins>
+      <plugin>
+        <!-- fail the build when it runs on a JDK older than the release it targets -->
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <version>3.5.0</version>
+        <executions>
+          <execution>
+            <id>java-17</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <requireJavaVersion>
+                  <version>[17,)</version>
+                </requireJavaVersion>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

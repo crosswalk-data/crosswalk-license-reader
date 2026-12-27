@@ -1,0 +1,70 @@
+# The license reader
+
+One library for the offline license checks. PDI 9.4, 10.1 and 11.1, the license portal and Helix all build
+against the same released version, so a license reads the same everywhere.
+
+| Artifact | What | Who uses it |
+|---|---|---|
+| `com.crosswalkdata:crosswalk-license` | reading and checking licenses, activation, the `license` command line | PDI, Helix, plugins, the portal |
+
+This repository holds only the reader. It holds no key and nothing that issues a license: the issuing tool lives in
+a separate, private repository and uses this library.
+
+Java package: `com.crosswalkdata.license`.
+Built for Java 17, tested on Java 17 and 21. No runtime dependencies.
+
+## The format does not change
+
+The library was taken from the PDI license module (format v4, with the v1 to v3 formats it reads). Only the package
+moved. Licenses, activations, requests and release codes are signed bytes that don't name a package, so every
+license issued so far reads the same as before. `license/src/test/compat` proves it: the golden files are read by
+every published PDI jar, by the PDI branches and by this library (`library` column of `expected-matrix.md`).
+
+Also unchanged: the setting names (`helix.license.*`, `HELIX_LICENSE*`), the files (`~/.kettle/.helix-license`,
+`*.helixact`), the `license` commands and their exit codes.
+
+## Using it
+
+**Host applications** (PDI, the Helix server, the portal) depend on it with the default scope and ship the jar once:
+
+```xml
+<dependency>
+  <groupId>com.crosswalkdata</groupId>
+  <artifactId>crosswalk-license</artifactId>
+  <version>${crosswalk-license.version}</version>
+</dependency>
+```
+
+**Plugins** use the host's copy and must not bundle the jar: `<scope>provided</scope>`.
+
+**Inside a server** (Helix), use `LicenseEnforcement.status()` (the state, the customer, the term and the grants
+from one read), `state()` and `state(EntitlementId)`, and start the server with `-Dhelix.license.server-safe=true`
+so that PDI code running in it never ends the process or takes a process slot. See "Server-safe mode" in
+`license-format-v4.md`.
+
+**No trusted key is built in.** The reader trusts the public key named by `-Dcrosswalk.license.publicKeyFile` (or
+`CROSSWALK_LICENSE_PUBLIC_KEY_FILE`), else the resource `/com/crosswalkdata/license/license-public-key.der` when the
+host ships one; with neither, no license verifies. The tests use their own test-only key pair.
+
+**Messages name the product and its tools.** By default they are PDI's (`./license.sh`, Spoon). A host names its own
+with `-Dcrosswalk.license.product.name`, `-Dcrosswalk.license.cli.name` (and `.windowsName`, `activationWindow`
+and `afterEnd`), or `ProductTexts.set(...)` from code. Helix uses
+`ProductTexts.set("Helix", "helix-license.sh", null, "Administration > License in the console", "it is no longer licensed")`.
+
+## Moving a PDI line to the library
+
+1. Remove the `license` module; depend on `crosswalk-license` instead.
+2. Imports: `org.pentaho.di.license` becomes `com.crosswalkdata.license`.
+3. `license.sh` and `License.bat`: the jar is `lib/crosswalk-license-*.jar` and the class
+   `com.crosswalkdata.license.cli.LicenseCli`. `LicenseScriptTest` checks the scripts with these two lines changed;
+   run it against a PDI checkout with `-Dlicense.kettle.dir=<checkout>`.
+4. The assembly copies the jar into `lib/` under its new name.
+
+## Building
+
+```
+mvn install                                     # Java 17 or later
+mvn install -Dlicense.kettle.dir=<PDI checkout> # also tests the license.sh of that checkout
+```
+
+Releases are made by hand, after review. Nothing is published from a branch.

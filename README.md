@@ -24,4 +24,4 @@ scripts/version.sh check
 ```
 
 The version is in `VERSION` (semantic versioning). The default branch carries `X.Y.Z-SNAPSHOT`; every push to it
-publishes the SNAPSHOT to GitHub Packages. Releases are made by hand, after review.
+publishes the SNAPSHOT to GitHub Packages. Releases are made by hand, after review: see `RELEASING.md`.

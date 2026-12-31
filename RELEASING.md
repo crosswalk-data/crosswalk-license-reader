@@ -38,8 +38,8 @@ Only with the user's yes.
    - **next**: where `main` goes afterwards: `minor` (default), `patch` or `major`
 3. The workflow:
    - builds and tests that exact version on Java 17 and 21;
-   - checks that the jar holds no key material (`.der`, `.pem`, `.key`, `.p12`, `.jks`, anything named "private",
-     or a bundled `license-public-key`): hosts configure the trusted key themselves;
+   - checks that the jar holds the production public key (`com/crosswalkdata/license/license-public-key.der`, by its
+     SHA-256) and no other key material (`.der`, `.pem`, `.key`, `.p12`, `.jks`, anything named "private");
    - pushes `Release X.Y.Z` (tagged `vX.Y.Z`) and `Next development version` to `main` in one atomic push. If `main`
      moved during the run, the push is refused and nothing is published: run it again;
    - from the tag, deploys `X.Y.Z` to GitHub Packages and publishes the GitHub release.

@@ -38,18 +38,14 @@ import java.util.function.LongSupplier;
  * Verifies licenses entirely offline: signature against a trusted public key, expiry, and for an
  * {@link Activation}, that this machine is the activated one. No network access, no server lookup.
  * <p>
- * The library ships no key. {@link #LicenseVerifier()} trusts the key named by configuration: the file in the system
- * property {@value #PUBLIC_KEY_FILE_PROPERTY} or the environment variable {@value #PUBLIC_KEY_FILE_ENV} (X.509 DER or
- * PEM), else the classpath resource {@value #PUBLIC_KEY_RESOURCE}, which a release adds once the signing key exists.
- * Without either it trusts no key, and every license reads as signed by an untrusted key.
+ * {@link #LicenseVerifier()} trusts only the production license public key the library ships with, the resource
+ * {@value #PUBLIC_KEY_RESOURCE} in this jar. No system property or environment variable changes it. Code that has to
+ * check licenses signed with another key (the tests, an issuer, a staging tool) passes that key explicitly:
+ * {@link #LicenseVerifier(PublicKey)} or {@link #LicenseVerifier(PublicKey, TrustedKeys)}.
  */
 public final class LicenseVerifier {
 
-  /** The file holding the public key licenses are checked with (system property). */
-  public static final String PUBLIC_KEY_FILE_PROPERTY = "crosswalk.license.publicKeyFile";
-  /** The same, as an environment variable; the system property wins. */
-  public static final String PUBLIC_KEY_FILE_ENV = "CROSSWALK_LICENSE_PUBLIC_KEY_FILE";
-  /** The public key a release puts on the classpath (none does yet). */
+  /** The production license public key (X.509 DER) the library ships with. */
   static final String PUBLIC_KEY_RESOURCE = "/com/crosswalkdata/license/license-public-key.der";
   private static final String KEY_ALGORITHM = "EC";
 
@@ -74,7 +70,7 @@ public final class LicenseVerifier {
   private final LongSupplier clock;
 
   public LicenseVerifier() throws LicenseException {
-    this( configuredPublicKey(), builtInTrustedKeys() );
+    this( embeddedPublicKey(), builtInTrustedKeys() );
   }
 
   /** Verify against another public key (tests, or an issuer checking keys it signed with a different key). */
@@ -108,12 +104,11 @@ public final class LicenseVerifier {
   }
 
   /**
-   * The keys {@link #LicenseVerifier()} trusts: the configured key, which also checks v1 to v3 licenses, or none.
-   * Later keys are added here, so builds that trust them can ship before any license is signed with them.
+   * The keys {@link #LicenseVerifier()} trusts: the embedded key, which also checks v1 to v3 licenses. Later keys are
+   * added here, so builds that trust them can ship before any license is signed with them.
    */
   static TrustedKeys builtInTrustedKeys() throws LicenseException {
-    PublicKey configured = configuredPublicKey();
-    return configured == null ? TrustedKeys.none() : TrustedKeys.of( configured );
+    return TrustedKeys.of( embeddedPublicKey() );
   }
 
   /**
@@ -211,41 +206,11 @@ public final class LicenseVerifier {
   }
 
   /**
-   * The key named by {@value #PUBLIC_KEY_FILE_PROPERTY} or {@value #PUBLIC_KEY_FILE_ENV}, else the one at
-   * {@value #PUBLIC_KEY_RESOURCE}; null when there is none. A configured file that can't be read is an error, not "no
-   * key", so a wrong setting shows.
+   * The public key the library ships with ({@value #PUBLIC_KEY_RESOURCE}). A jar without it is broken: that is an
+   * error, never "no key".
    */
-  static PublicKey configuredPublicKey() throws LicenseException {
-    String file = System.getProperty( PUBLIC_KEY_FILE_PROPERTY );
-    if ( file == null || file.isBlank() ) {
-      file = System.getenv( PUBLIC_KEY_FILE_ENV );
-    }
-    if ( file != null && !file.isBlank() ) {
-      try {
-        return publicKeyFromFile( java.nio.file.Files.readAllBytes( java.nio.file.Paths.get( file.trim() ) ) );
-      } catch ( IOException e ) {
-        throw new LicenseException( "Can't read the license public key file " + file.trim() + ": " + e.getMessage() );
-      }
-    }
-    try ( InputStream in = LicenseVerifier.class.getResourceAsStream( PUBLIC_KEY_RESOURCE ) ) {
-      return in == null ? null : publicKey( readAllBytes( in ) );
-    } catch ( IOException e ) {
-      throw new UncheckedIOException( e );
-    }
-  }
-
-  /** A public key file: X.509 DER, or the same in PEM ("-----BEGIN PUBLIC KEY-----"). */
-  static PublicKey publicKeyFromFile( byte[] content ) throws LicenseException {
-    String text = new String( content, java.nio.charset.StandardCharsets.US_ASCII );
-    if ( text.contains( "-----BEGIN PUBLIC KEY-----" ) ) {
-      String b64 = text.replaceAll( "-----(BEGIN|END) PUBLIC KEY-----", "" ).replaceAll( "\\s", "" );
-      try {
-        return publicKey( java.util.Base64.getDecoder().decode( b64 ) );
-      } catch ( IllegalArgumentException e ) {
-        throw new LicenseException( "The license public key file isn't valid PEM" );
-      }
-    }
-    return publicKey( content );
+  static PublicKey embeddedPublicKey() throws LicenseException {
+    return readPublicKey( PUBLIC_KEY_RESOURCE );
   }
 
   static PublicKey readPublicKey( String classpathResource ) throws LicenseException {

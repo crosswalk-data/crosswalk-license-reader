@@ -7,7 +7,7 @@ The offline license reader of CrossWalk Data (`com.crosswalkdata:crosswalk-licen
 - the `license` command line (`com.crosswalkdata.license.cli.LicenseCli`);
 - the format of license keys, activations, requests and release codes (v1 to v4).
 
-It holds no key and nothing that issues a license. The source is visible; see `LICENSE.txt` for the terms and
+It ships the production license public key, which it trusts and nothing else, and nothing that issues a license. The source is visible; see `LICENSE.txt` for the terms and
 `NOTICE.txt` for the files carried over from Apache-2.0 sources.
 
 | Where | What |

@@ -6,7 +6,7 @@ name: release
 # (Actions > release > Run workflow), only with the user's yes.
 #   1. prepare: checks the version: X.Y.Z or X.Y.Z-pre (semver); by default VERSION without -SNAPSHOT; its tag must
 #      be new
-#   2. build: builds and tests that exact version on Java 17 and 21, and checks that the jar holds no key
+#   2. build: builds and tests that exact version on Java 17 and 21, and checks that the jar holds only the production key
 #   3. tag: commits "Release X.Y.Z", tags it vX.Y.Z, commits the next X.Y.Z-SNAPSHOT, and pushes both commits and the
 #      tag in one atomic push (so nothing is published if main moved meanwhile: run it again)
 #   4. publish: from the tag, deploys X.Y.Z to this repository's GitHub Packages and publishes the GitHub release
@@ -88,15 +88,19 @@ jobs:
         run: |
           scripts/version.sh set "$VERSION" >/dev/null
           mvn -B -ntp verify
-      - name: No key in the jar
+      - name: Only the production key in the jar
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          # The reader trusts keys from configuration only (crosswalk.license.publicKeyFile): it must ship none.
+          # The reader trusts only the production public key it embeds: the jar holds that key and no other key material.
           jar="license/target/crosswalk-license-$VERSION.jar"
-          found=$(unzip -Z1 "$jar" | grep -i -E '\.(der|pem|key|p12|jks)$|private|license-public-key' || true)
-          [ -z "$found" ] || { echo "::error::the jar holds key material: $found"; exit 1; }
-          echo "No key material in $jar"
+          key=com/crosswalkdata/license/license-public-key.der
+          found=$(unzip -Z1 "$jar" | grep -v -x "$key" | grep -i -E '\.(der|pem|key|p12|jks)$|private|license-public-key' || true)
+          [ -z "$found" ] || { echo "::error::the jar holds other key material: $found"; exit 1; }
+          sum=$(unzip -p "$jar" "$key" | sha256sum | cut -d' ' -f1)
+          [ "$sum" = 1d29ff2ad69b76631f36055228fa9bd24f78461e523b74a9340692ac5666cbc0 ] \
+            || { echo "::error::$key is not the production key ($sum)"; exit 1; }
+          echo "Only the production key in $jar"
       - name: Keep the jar
         if: matrix.java == '17'
         env:
@@ -170,7 +174,7 @@ jobs:
           {
             echo "com.crosswalkdata:crosswalk-license $VERSION, the license reader. Built from $(git -C "$GITHUB_WORKSPACE" rev-parse --short HEAD) on Java 17, tested on Java 17 and 21."
             echo
-            echo "It holds no key: hosts configure the trusted public key (crosswalk.license.publicKeyFile or CROSSWALK_LICENSE_PUBLIC_KEY_FILE)."
+            echo "It trusts only the production license public key it ships with (SHA-256 1d29ff2ad69b76631f36055228fa9bd24f78461e523b74a9340692ac5666cbc0)."
             echo "Maven: GitHub Packages of crosswalk-data/crosswalk-license-reader."
           } > notes.md
           flags=(--latest)

@@ -5,26 +5,41 @@ package com.crosswalkdata.license;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.KeyFactory;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.MessageDigest;
 import java.security.PublicKey;
 import java.security.spec.PKCS8EncodedKeySpec;
+import java.security.spec.ECGenParameterSpec;
 import java.util.ArrayList;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.Assume;
 import org.junit.Test;
 
 /**
- * What the library ships (its main classes and resources, the content of its jar) holds no key that the tests use:
- * trusted keys come from configuration, and the tests bring their own key pair in test resources.
+ * What the library ships (its main classes and resources, the content of its jar): the production license public key
+ * and no other key. The default verifier trusts only that key; the tests bring their own test-only key pair, whose
+ * public half test JVMs read first from the boot class path ({@link TestKeys}).
  */
 public class ShippedKeysTest {
+
+  /** The SHA-256 of the production license public key (X.509 DER), the same key PDI embeds. */
+  static final String PRODUCTION_KEY_SHA256 = "1d29ff2ad69b76631f36055228fa9bd24f78461e523b74a9340692ac5666cbc0";
+
+  /** The names a host used to configure another key with; the reader reads neither. */
+  private static final String OLD_KEY_FILE_PROPERTY = "crosswalk.license.publicKeyFile";
+  private static final String OLD_KEY_FILE_ENV = "CROSSWALK_LICENSE_PUBLIC_KEY_FILE";
 
   /** The main classes folder: what goes into the jar. */
   private static Path shipped() throws Exception {
@@ -47,7 +62,7 @@ public class ShippedKeysTest {
 
   private static PublicKey asPublicKey( byte[] content ) {
     try {
-      return LicenseVerifier.publicKeyFromFile( content );
+      return LicenseVerifier.publicKey( content );
     } catch ( Exception notAKey ) {
       return null;
     }
@@ -113,30 +128,95 @@ public class ShippedKeysTest {
     assertEquals( "public keys in the library outside " + release, List.of(), found );
   }
 
+  private static String sha256( byte[] bytes ) throws Exception {
+    StringBuilder hex = new StringBuilder();
+    for ( byte b : MessageDigest.getInstance( "SHA-256" ).digest( bytes ) ) {
+      hex.append( String.format( "%02x", b ) );
+    }
+    return hex.toString();
+  }
+
+  /** The embedded key as the jar carries it (the main classes folder), whatever the test boot class path says. */
+  private static byte[] embedded() throws Exception {
+    Path key = shipped().resolve( LicenseVerifier.PUBLIC_KEY_RESOURCE.substring( 1 ) );
+    assertTrue( "the library embeds " + key, Files.isRegularFile( key ) );
+    return Files.readAllBytes( key );
+  }
+
+  private static LicensePayload payload() {
+    long now = System.currentTimeMillis();
+    return new LicensePayload( UUID.randomUUID(), "Acme", "ce", now, now + 86_400_000L );
+  }
+
   @Test
-  public void withoutConfigurationNoKeyIsTrusted() throws Exception {
-    Assume.assumeTrue( "the environment names a key file", System.getenv( LicenseVerifier.PUBLIC_KEY_FILE_ENV ) == null );
-    String before = System.getProperty( LicenseVerifier.PUBLIC_KEY_FILE_PROPERTY );
-    System.clearProperty( LicenseVerifier.PUBLIC_KEY_FILE_PROPERTY );
+  public void theEmbeddedKeyIsTheProductionKey() throws Exception {
+    byte[] der = embedded();
+    assertEquals( PRODUCTION_KEY_SHA256, sha256( der ) );
+    assertEquals( 91, der.length );
+    assertEquals( "EC", LicenseVerifier.publicKey( der ).getAlgorithm() );
+    assertFalse( "the production key is a test key",
+      testKeyIds().contains( TrustedKeys.idOf( LicenseVerifier.publicKey( der ) ) ) );
+  }
+
+  @Test
+  public void theProductionKeyRefusesALicenseTheTestKeySigned() throws Exception {
+    LicenseVerifier production = new LicenseVerifier( LicenseVerifier.publicKey( embedded() ) );
+    LicenseValidationResult r = production.verifyEntitlement( LicenseKey.sign( payload(), TestKeys.devPrivateKey() ) );
+    assertEquals( LicenseValidationResult.Status.INVALID_SIGNATURE, r.getStatus() );
+    assertFalse( r.isValid() );
+  }
+
+  @Test
+  public void theTestJvmReadsTheTestKeyBeforeTheEmbeddedOne() throws Exception {
+    LicenseValidationResult r = new LicenseVerifier().verifyEntitlement( LicenseKey.sign( payload(),
+      TestKeys.devPrivateKey() ) );
+    assertTrue( "The default verifier should read the test key in tests: the surefire argLine must carry "
+      + "-Xbootclasspath/a:<repo>/license/src/test/dev-key (license.test.key.argLine in the root pom). Running this "
+      + "test from an IDE needs the same VM option. " + r.getMessage(), r.isValid() );
+    assertNotEquals( PRODUCTION_KEY_SHA256, sha256( TestKeys.devPublicKey().getEncoded() ) );
+  }
+
+  /**
+   * A JVM without the test boot class path, given another key by the property and the environment variable hosts used
+   * before: its default verifier still trusts only the embedded production key.
+   */
+  @Test
+  public void theDefaultVerifierTrustsOnlyTheEmbeddedKeyWhateverTheConfiguration() throws Exception {
+    KeyPairGenerator generator = KeyPairGenerator.getInstance( "EC" );
+    generator.initialize( new ECGenParameterSpec( "secp256r1" ) );
+    KeyPair other = generator.generateKeyPair();
+    Path keyFile = Files.createTempFile( "other-license-key", ".der" );
+    Path licenseFile = Files.createTempFile( "other-license", ".txt" );
     try {
-      // a release may ship the real key at the resource path; it must not be one the tests use
-      PublicKey shippedKey = LicenseVerifier.configuredPublicKey();
-      if ( shippedKey != null ) {
-        assertFalse( "the shipped key is a test key", testKeyIds().contains( TrustedKeys.idOf( shippedKey ) ) );
-        return;
+      Files.write( keyFile, other.getPublic().getEncoded() );
+      Files.write( licenseFile, LicenseKey.sign( payload(), other.getPrivate() ).encode()
+        .getBytes( StandardCharsets.US_ASCII ) );
+      ProcessBuilder builder = new ProcessBuilder( System.getProperty( "java.home" ) + "/bin/java",
+        "-D" + OLD_KEY_FILE_PROPERTY + "=" + keyFile, "-cp", System.getProperty( "java.class.path" ),
+        DefaultKeyProbe.class.getName(), licenseFile.toString() ).redirectErrorStream( true );
+      builder.environment().put( OLD_KEY_FILE_ENV, keyFile.toString() );
+      Process process = builder.start();
+      try {
+        assertTrue( "the probe did not finish", process.waitFor( 30, TimeUnit.SECONDS ) );
+        String out = new String( process.getInputStream().readAllBytes(), StandardCharsets.UTF_8 ).trim();
+        assertEquals( out, 0, process.exitValue() );
+        String productionId = TrustedKeys.idOf( LicenseVerifier.publicKey( embedded() ) );
+        assertEquals( "[" + productionId + "] INVALID_SIGNATURE", out );
+      } finally {
+        process.destroyForcibly();
       }
-      assertNull( shippedKey );
-      assertEquals( List.of(), LicenseVerifier.builtInTrustedKeys().ids() );
-      // a license the test key signed reads as not genuine: the default verifier trusts no key
-      long now = System.currentTimeMillis();
-      LicensePayload p = new LicensePayload( java.util.UUID.randomUUID(), "Acme", "ce", now, now + 86_400_000L );
-      LicenseValidationResult r = new LicenseVerifier().verifyEntitlement( LicenseKey.sign( p, TestKeys.devPrivateKey() ) );
-      assertEquals( LicenseValidationResult.Status.INVALID_SIGNATURE, r.getStatus() );
-      assertFalse( r.isValid() );
     } finally {
-      if ( before != null ) {
-        System.setProperty( LicenseVerifier.PUBLIC_KEY_FILE_PROPERTY, before );
-      }
+      Files.deleteIfExists( keyFile );
+      Files.deleteIfExists( licenseFile );
+    }
+  }
+
+  /** Prints the default verifier's trusted key ids and what it says about the license in the file named. */
+  public static class DefaultKeyProbe {
+    public static void main( String[] args ) throws Exception {
+      String license = new String( Files.readAllBytes( Paths.get( args[ 0 ] ) ), StandardCharsets.US_ASCII ).trim();
+      LicenseVerifier verifier = new LicenseVerifier();
+      System.out.println( verifier.getTrustedKeys().ids() + " " + verifier.verifyEntitlement( license ).getStatus() );
     }
   }
 }

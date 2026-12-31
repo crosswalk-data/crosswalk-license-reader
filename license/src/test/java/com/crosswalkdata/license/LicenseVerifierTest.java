@@ -31,9 +31,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Exercises the default path: {@link LicenseVerifier}'s no-arg constructor loads the key the build configures for the
- * tests ({@value LicenseVerifier#PUBLIC_KEY_FILE_PROPERTY}), and keys here are signed with the matching test-only
- * private key ({@link TestKeys#devPrivateKey()}), so a pass here means the configuration wiring works, not just the
+ * Exercises the default path: {@link LicenseVerifier}'s no-arg constructor loads its key resource, which test JVMs
+ * read from the test-only boot class path folder ({@link TestKeys}), and keys here are signed with the matching
+ * test-only private key ({@link TestKeys#devPrivateKey()}), so a pass here means the default wiring works, not just the
  * crypto in isolation.
  */
 public class LicenseVerifierTest {

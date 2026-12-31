@@ -32,9 +32,9 @@ import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 
 /**
- * Test helper: the test-only key pair in test resources. The build points the default verifier at its public half
- * (system property {@value LicenseVerifier#PUBLIC_KEY_FILE_PROPERTY}, set in the pom for the tests), so tests exercise
- * the default verification path end to end. The library itself ships no key.
+ * Test helper: the test-only key pair in test resources. Test JVMs carry its public half on the boot class path
+ * ({@code license/src/test/dev-key}, root pom {@code license.test.key.argLine}), where the default verifier reads it
+ * before the embedded production key, so tests exercise the default verification path end to end. No jar carries it.
  */
 final class TestKeys {
 
@@ -56,9 +56,21 @@ final class TestKeys {
     return keyFactory.generatePublic( new X509EncodedKeySpec( readResource( DEV_PUBLIC_KEY_RESOURCE ) ) );
   }
 
-  /** The JVM option that makes a child process's default verifier trust the test key, as the tests do. */
-  static String keyFileArg() {
-    return "-D" + LicenseVerifier.PUBLIC_KEY_FILE_PROPERTY + "=" + System.getProperty( LicenseVerifier.PUBLIC_KEY_FILE_PROPERTY );
+  /**
+   * The JVM option that makes a child process's default verifier read the test key, as this test JVM does: the same
+   * boot class path folder.
+   */
+  static String keyFileArg() throws Exception {
+    java.net.URL key = LicenseVerifier.class.getResource( LicenseVerifier.PUBLIC_KEY_RESOURCE );
+    if ( key == null || !"file".equals( key.getProtocol() ) ) {
+      throw new IllegalStateException( "The test JVM should read the test key from a folder on the boot class path "
+        + "(-Xbootclasspath/a:<repo>/license/src/test/dev-key, root pom license.test.key.argLine), not " + key );
+    }
+    java.nio.file.Path folder = java.nio.file.Paths.get( key.toURI() );
+    for ( int i = 0; i < 4; i++ ) {
+      folder = folder.getParent();
+    }
+    return "-Xbootclasspath/a:" + folder;
   }
 
   /** The key id of {@link #devPublicKey()}: what v4 payloads signed with {@link #devPrivateKey()} name. */

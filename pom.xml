@@ -15,8 +15,8 @@
   <name>CrossWalk license reader</name>
   <description>
     The offline license reader shared by PDI 9.4, 10.1 and 11.1, the license portal and Helix (package
-    com.crosswalkdata.license): it verifies and installs licenses and answers their state. It holds no key and
-    nothing that issues a license; the issuing tool is in the private crosswalk-license repository. Released on its own;
+    com.crosswalkdata.license): it verifies and installs licenses and answers their state. It ships the production
+    license public key (the only key it trusts) and nothing that issues a license; the issuing tool is in the private crosswalk-license repository. Released on its own;
     plugins declare it with scope "provided", because the host that runs them already has it on its class path.
     See docs/licensing/library.md.
   </description>
@@ -59,6 +59,7 @@
     <maven-jar-plugin.version>3.4.2</maven-jar-plugin.version>
     <!-- the JVM settings these tests had in the PDI build -->
     <license.test.argLine>-Duser.timezone=UTC -Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US</license.test.argLine>
+    <license.test.key.argLine>-Xbootclasspath/a:${maven.multiModuleProjectDirectory}/license/src/test/dev-key</license.test.key.argLine>
   </properties>
 
   <dependencies>
@@ -85,11 +86,11 @@
           <artifactId>maven-surefire-plugin</artifactId>
           <version>${maven-surefire-plugin.version}</version>
           <configuration>
-            <argLine>${license.test.argLine}</argLine>
-            <systemPropertyVariables>
-              <!-- the library ships no key; the tests trust their own test-only key (license/src/test/resources) -->
-              <crosswalk.license.publicKeyFile>${maven.multiModuleProjectDirectory}/license/src/test/resources/com/crosswalkdata/license/test-license-public-key.der</crosswalk.license.publicKeyFile>
-            </systemPropertyVariables>
+            <!-- the library embeds the production public key. Test JVMs only put the test-only public key
+                 (license/src/test/dev-key) on the boot class path, where it is read before the embedded one, so the
+                 tests can sign with the test-only private key. This is in the surefire argLine only: no jar and no
+                 other plugin carries it. -->
+            <argLine>${license.test.argLine} ${license.test.key.argLine}</argLine>
           </configuration>
         </plugin>
       </plugins>

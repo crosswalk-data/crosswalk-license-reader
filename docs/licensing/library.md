@@ -7,7 +7,7 @@ against the same released version, so a license reads the same everywhere.
 |---|---|---|
 | `com.crosswalkdata:crosswalk-license` | reading and checking licenses, activation, the `license` command line | PDI, Helix, plugins, the portal |
 
-This repository holds only the reader. It holds no key and nothing that issues a license: the issuing tool lives in
+This repository holds only the reader. It ships the production license public key and nothing that issues a license: the issuing tool lives in
 a separate, private repository and uses this library.
 
 Java package: `com.crosswalkdata.license`.
@@ -42,9 +42,19 @@ from one read), `state()` and `state(EntitlementId)`, and call `LicenseEnforceme
 before its first license check, so that PDI code running in it never ends the process or takes a process slot. See "Server-safe mode" in
 `license-format-v4.md`.
 
-**No trusted key is built in.** The reader trusts the public key named by `-Dcrosswalk.license.publicKeyFile` (or
-`CROSSWALK_LICENSE_PUBLIC_KEY_FILE`), else the resource `/com/crosswalkdata/license/license-public-key.der` when the
-host ships one; with neither, no license verifies. The tests use their own test-only key pair.
+**The reader trusts only the licence key it ships with.** `new LicenseVerifier()` (and everything built on it:
+`LicenseEnforcement`, `Activator`, the `license` command) checks signatures with the production public key embedded
+in the jar, `/com/crosswalkdata/license/license-public-key.der` (SHA-256
+`1d29ff2ad69b76631f36055228fa9bd24f78461e523b74a9340692ac5666cbc0`, the same key PDI embeds). No system property or
+environment variable changes it; the `crosswalk.license.publicKeyFile` property and `CROSSWALK_LICENSE_PUBLIC_KEY_FILE`
+of earlier versions are no longer read. Code that must check licences signed with another key (an issuer, a staging
+tool) passes it explicitly: `new LicenseVerifier(PublicKey)` or `new LicenseVerifier(PublicKey, TrustedKeys)`.
+
+**Tests use a test-only key.** The build puts `license/src/test/dev-key` on the boot class path of test JVMs only
+(surefire `argLine`, `license.test.key.argLine` in the root pom); the default verifier reads the test-only public key
+there before the embedded one, so tests sign with the test-only private key in `license/src/test/resources`. No jar
+carries it. Running a test from an IDE needs the same VM option: `-Xbootclasspath/a:<repo>/license/src/test/dev-key`.
+`ShippedKeysTest` pins the embedded key's checksum and checks that the old property and variable change nothing.
 
 **Messages name the product and its tools.** By default they are PDI's (`./license.sh`, Spoon). A host names its own
 with `-Dcrosswalk.license.product.name`, `-Dcrosswalk.license.cli.name` (and `.windowsName`, `activationWindow`

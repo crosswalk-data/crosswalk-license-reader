@@ -38,8 +38,8 @@ Also unchanged: the setting names (`helix.license.*`, `HELIX_LICENSE*`), the fil
 **Plugins** use the host's copy and must not bundle the jar: `<scope>provided</scope>`.
 
 **Inside a server** (Helix), use `LicenseEnforcement.status()` (the state, the customer, the term and the grants
-from one read), `state()` and `state(EntitlementId)`, and start the server with `-Dhelix.license.server-safe=true`
-so that PDI code running in it never ends the process or takes a process slot. See "Server-safe mode" in
+from one read), `state()` and `state(EntitlementId)`, and call `LicenseEnforcement.setServerSafe(true)` when the server starts,
+before its first license check, so that PDI code running in it never ends the process or takes a process slot. See "Server-safe mode" in
 `license-format-v4.md`.
 
 **No trusted key is built in.** The reader trusts the public key named by `-Dcrosswalk.license.publicKeyFile` (or

@@ -20,7 +20,7 @@ public class TrialDeadlineServerSafeTest {
   @After
   public void reset() {
     LicenseEnforcement.setServerSafe( false );
-    System.clearProperty( LicenseEnforcement.SERVER_SAFE_PROPERTY );
+    System.clearProperty( LicenseFormatV4Test.SERVER_SAFE_PROPERTY_NAME );
     System.clearProperty( LicenseEnforcement.LICENSE_KEY_SYSTEM_PROPERTY );
   }
 
@@ -46,12 +46,12 @@ public class TrialDeadlineServerSafeTest {
   }
 
   @Test
-  public void theServerSafePropertyAloneKeepsTheTimerOff() throws Exception {
+  public void theSystemPropertyAloneKeepsTheDefaultMode() throws Exception {
     installRunningTrial();
-    System.setProperty( LicenseEnforcement.SERVER_SAFE_PROPERTY, "true" );
+    System.setProperty( LicenseFormatV4Test.SERVER_SAFE_PROPERTY_NAME, "true" );
     int before = TrialDeadline.calls();
     assertTrue( LicenseEnforcement.requireLicensed().getPayload().isTrial() );
-    assertEquals( before, TrialDeadline.calls() );
+    assertEquals( before + 1, TrialDeadline.calls() );
   }
 
   @Test

@@ -80,7 +80,7 @@ public class LicenseFormatV4Test {
     set( LicenseStore.FILE_PROPERTY, previousFile );
     set( "KETTLE_HOME", previousHome );
     LicenseEnforcement.setServerSafe( false );
-    System.clearProperty( LicenseEnforcement.SERVER_SAFE_PROPERTY );
+    System.clearProperty( SERVER_SAFE_PROPERTY_NAME );
     InstanceSlots.reset();
   }
 
@@ -529,14 +529,35 @@ public class LicenseFormatV4Test {
 
   // --- server-safe mode ------------------------------------------------------------------------------------------
 
+  /** The system property earlier versions read; it no longer turns server-safe mode on. */
+  static final String SERVER_SAFE_PROPERTY_NAME = "helix.license.server-safe";
+
   @Test
-  public void serverSafeModeIsOffByDefault() {
+  public void serverSafeModeIsOffByDefaultAndSetByTheServer() {
     assertFalse( LicenseEnforcement.isServerSafe() );
-    System.setProperty( LicenseEnforcement.SERVER_SAFE_PROPERTY, "true" );
-    assertTrue( LicenseEnforcement.isServerSafe() );
-    System.clearProperty( LicenseEnforcement.SERVER_SAFE_PROPERTY );
+    System.setProperty( SERVER_SAFE_PROPERTY_NAME, "true" );
+    assertFalse( LicenseEnforcement.isServerSafe() );
+    System.clearProperty( SERVER_SAFE_PROPERTY_NAME );
     LicenseEnforcement.setServerSafe( true );
     assertTrue( LicenseEnforcement.isServerSafe() );
+  }
+
+  /** A license counted in a folder: with only the system property set, the check works as in the default mode. */
+  @Test
+  public void theSystemPropertyAloneKeepsTheDefaultMode() throws Exception {
+    System.setProperty( InstanceSlots.FOLDER_PROPERTY, temp.newFolder( "slots-property" ).getAbsolutePath() );
+    try {
+      LicensePayload counted = new LicensePayload( UUID.randomUUID(), "Acme", "ee", 0, 0,
+        InstanceLimit.of( 2, InstanceLimit.Counting.FOLDER, false ) );
+      LicenseStore.write( Activation.sign( counted, UUID.randomUUID(), 0, null, TestKeys.devPrivateKey() ).encode() );
+      System.setProperty( SERVER_SAFE_PROPERTY_NAME, "true" );
+      assertTrue( LicenseEnforcement.requireLicensed().isValid() );
+      assertTrue( InstanceSlots.current().isPresent() );
+    } finally {
+      System.clearProperty( SERVER_SAFE_PROPERTY_NAME );
+      System.clearProperty( InstanceSlots.FOLDER_PROPERTY );
+      InstanceSlots.reset();
+    }
   }
 
   /** A license counted in a folder: server-safe mode checks it but takes no process slot. */
@@ -581,8 +602,7 @@ public class LicenseFormatV4Test {
         .getBytes( StandardCharsets.US_ASCII ) );
       Process process = new ProcessBuilder( System.getProperty( "java.home" ) + "/bin/java", "-Duser.home=" + home,
         "-DKETTLE_HOME=" + home, TestKeys.keyFileArg(), "-D" + LicenseStore.FILE_PROPERTY + "=" + license,
-        "-D" + LicenseEnforcement.SERVER_SAFE_PROPERTY + "=" + serverSafe, "-cp", System.getProperty( "java.class.path" ),
-        ServerSafeProbe.class.getName() ).redirectErrorStream( true ).start();
+        "-cp", System.getProperty( "java.class.path" ), ServerSafeProbe.class.getName(), String.valueOf( serverSafe ) ).redirectErrorStream( true ).start();
       try {
         assertTrue( "probe did not stop", process.waitFor( 60, java.util.concurrent.TimeUnit.SECONDS ) );
         String output = new String( readAll( process.getInputStream() ), StandardCharsets.UTF_8 );
@@ -605,9 +625,10 @@ public class LicenseFormatV4Test {
     return buffer.toByteArray();
   }
 
-  /** Checks the installed trial, then waits past its end: exit 42 when still alive. */
+  /** Checks the installed trial (server-safe when the argument is true), then waits past its end: exit 42 when alive. */
   public static class ServerSafeProbe {
     public static void main( String[] args ) throws Exception {
+      LicenseEnforcement.setServerSafe( Boolean.parseBoolean( args[ 0 ] ) );
       LicenseEnforcement.requireLicensed();
       System.out.println( "licensed" );
       Thread.sleep( 12000 );

@@ -38,12 +38,7 @@ public final class LicenseEnforcement {
 
   public static final String LICENSE_KEY_SYSTEM_PROPERTY = "helix.license.key";
   public static final String LICENSE_KEY_ENV = "HELIX_LICENSE";
-  /**
-   * System property that turns on server-safe mode ({@code true}); see {@link #setServerSafe(boolean)}. Off unless
-   * set.
-   */
-  public static final String SERVER_SAFE_PROPERTY = "helix.license.server-safe";
-
+  /** Server-safe mode; only {@link #setServerSafe(boolean)} turns it on. */
   private static volatile boolean serverSafe;
 
   /** How far the clock may appear to go back (time zone and daylight-saving changes, clock corrections). */
@@ -82,8 +77,10 @@ public final class LicenseEnforcement {
    * would end the whole server. When on, {@link #requireLicensed()} and {@link #requireEntitlement(EntitlementId)}
    * check the license exactly as before but never take a process slot and never start the timer that ends the
    * process when a trial ends: the caller decides what to do with the answer. Off by default; then PDI (Spoon, Pan,
-   * Kitchen, Carte) behaves exactly as before. Also on when the system property {@value #SERVER_SAFE_PROPERTY} is
-   * {@code true}.
+   * Kitchen, Carte) behaves exactly as before.
+   * <p>
+   * The server sets it at start-up, before its first license check. No system property or environment variable
+   * turns it on.
    */
   public static void setServerSafe( boolean on ) {
     serverSafe = on;
@@ -91,7 +88,7 @@ public final class LicenseEnforcement {
 
   /** Whether server-safe mode is on ({@link #setServerSafe(boolean)}). */
   public static boolean isServerSafe() {
-    return serverSafe || Boolean.parseBoolean( System.getProperty( SERVER_SAFE_PROPERTY ) );
+    return serverSafe;
   }
 
   /**

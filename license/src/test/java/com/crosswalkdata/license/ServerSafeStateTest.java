@@ -53,7 +53,7 @@ public class ServerSafeStateTest {
     set( LicenseStore.FILE_PROPERTY, previousFile );
     set( "KETTLE_HOME", previousHome );
     LicenseEnforcement.setServerSafe( false );
-    System.clearProperty( LicenseEnforcement.SERVER_SAFE_PROPERTY );
+    System.clearProperty( LicenseFormatV4Test.SERVER_SAFE_PROPERTY_NAME );
     InstanceSlots.reset();
   }
 
@@ -213,8 +213,8 @@ public class ServerSafeStateTest {
       .getBytes( StandardCharsets.US_ASCII ) );
     Process process = new ProcessBuilder( System.getProperty( "java.home" ) + "/bin/java", "-Duser.home=" + home,
       "-DKETTLE_HOME=" + home, TestKeys.keyFileArg(), "-D" + LicenseStore.FILE_PROPERTY + "=" + license,
-      "-D" + LicenseEnforcement.SERVER_SAFE_PROPERTY + "=" + serverSafe, "-cp", System.getProperty( "java.class.path" ),
-      Probe.class.getName(), check, String.valueOf( switchLater ) ).redirectErrorStream( true ).start();
+      "-cp", System.getProperty( "java.class.path" ), Probe.class.getName(), check, String.valueOf( switchLater ),
+      String.valueOf( serverSafe ) ).redirectErrorStream( true ).start();
     try {
       assertTrue( "probe did not stop", process.waitFor( 60, TimeUnit.SECONDS ) );
       String output = new String( readAll( process.getInputStream() ), StandardCharsets.UTF_8 );
@@ -238,6 +238,7 @@ public class ServerSafeStateTest {
   /** Checks the installed trial one way, then waits past its end: exit 42 when still alive. */
   public static class Probe {
     public static void main( String[] args ) throws Exception {
+      LicenseEnforcement.setServerSafe( Boolean.parseBoolean( args[ 2 ] ) );
       if ( args[ 0 ].equals( "pdi" ) ) {
         LicenseEnforcement.requireLicensed();
       } else if ( !LicenseEnforcement.state().isUsable() ) {

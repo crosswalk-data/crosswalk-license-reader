@@ -114,8 +114,9 @@ when the issuer starts.
 
 ## Server-safe mode
 
-`LicenseEnforcement.setServerSafe(true)` (or `-Dhelix.license.server-safe=true`) is for license checks inside a
-long-running server such as Helix. Checks give the same answers, but never take a process slot and never start the
+`LicenseEnforcement.setServerSafe(true)` is for license checks inside a long-running server such as Helix. The
+server sets it at start-up, before its first license check; the system property `helix.license.server-safe` is no
+longer read. Checks give the same answers, but never take a process slot and never start the
 timer that ends the process when a trial ends. It is off by default; PDI's own start (Spoon, Pan, Kitchen, Carte)
 behaves exactly as before. A trial timer that a PDI check started before the server switched to server-safe mode
 doesn't end the process either.
